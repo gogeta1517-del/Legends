@@ -1,0 +1,37 @@
+name: Build Android deployment
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'Legends_Hub_V0.5_Automatic_APK_Build.zip'
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract source archive
+        run: |
+          mkdir source
+          unzip -q Legends_Hub_V0.5_Automatic_APK_Build.zip -d source
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - run: gradle -p source/android :app:assembleDebug
+      - name: Verify APK signature
+        run: '"$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose source/android/app/build/outputs/apk/debug/app-debug.apk'
+      - name: Package deployment
+        working-directory: source
+        run: python3 scripts/package_deployment.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: legends-hub-complete-test-deployment
+          path: source/dist/Legends_Hub_V0.5_With_Test_APK.zip
+          if-no-files-found: error
